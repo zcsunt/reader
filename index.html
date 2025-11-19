@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zen Reader - Immersive English Reading</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Merriweather:ital,wght@0,300;0,400;0,700;1,300&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --bg-color: #fcfbf9; /* 暖调护眼纸张色 */
+            --text-color: #2d2d2d;
+            --accent-color: #d4a259;
+            --highlight-bg: #faeecf;
+            --highlight-text: #5c4b26;
+            --glass-bg: rgba(255, 255, 255, 0.85);
+            --glass-border: rgba(255, 255, 255, 0.5);
+            --shadow-sm: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+            --shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+
+        * { box-sizing: border-box; outline: none; }
+        
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Merriweather', serif;
+            margin: 0;
+            padding: 0;
+            line-height: 1.8;
+            transition: background 0.5s ease;
+            overflow-x: hidden;
+        }
+
+        /* UI Controls (Sans-serif) */
+        .ui-font { font-family: 'Inter', sans-serif; }
+
+        /* Container */
+        .container {
+            max-width: 720px;
+            margin: 0 auto;
+            padding: 60px 24px 120px;
+            position: relative;
+        }
+
+        /* Input Mode Styles */
+        #input-section {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        h1.logo {
+            font-family: 'Merriweather', serif;
+            font-weight: 900;
+            font-size: 2.5rem;
+            color: #1a1a1a;
+            margin-bottom: 10px;
+            letter-spacing: -0.5px;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 0.95rem;
+            margin-bottom: 20px;
+        }
+
+        input.title-input, textarea.content-input {
+            width: 100%;
+            border: 1px solid #e0e0e0;
+            background: #fff;
+            padding: 16px;
+            border-radius: 12px;
+            font-family: 'Merriweather', serif;
+            font-size: 1rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: var(--shadow-sm);
+        }
+
+        textarea.content-input {
+            min-height: 300px;
+            resize: vertical;
+            line-height: 1.6;
+        }
+
+        input.title-input:focus, textarea.content-input:focus {
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 4px rgba(212, 162, 89, 0.1);
+        }
+
+        .btn {
+            background: #1a1a1a;
+            color: #fff;
+            border: none;
+            padding: 14px 32px;
+            border-radius: 50px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: transform 0.2s, box-shadow 0.2s;
+            align-self: flex-start;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+        }
+
+        .btn:active { transform: translateY(0); }
+
+        /* Reading Mode Styles */
+        #read-section { display: none; }
+
+        .article-title {
+            font-size: 2.5rem;
+            font-weight: 700;
+            line-height: 1.2;
+            margin-bottom: 40px;
+            color: #111;
+            letter-spacing: -0.02em;
+        }
+
+        .article-content {
+            font-size: 1.25rem; /* 20px text for comfortable reading */
+            color: #333;
+        }
+
+        .article-content p { margin-bottom: 1.5em; }
+
+        /* Interactive Word Styles */
+        .word {
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s ease;
+            display: inline-block; /* Fix for interactions */
+            border-radius: 3px;
+        }
+
+        .word:hover {
+            color: #000;
+            background-color: rgba(0,0,0,0.03);
+        }
+
+        .word.active {
+            background-color: var(--highlight-bg);
+            color: var(--highlight-text);
+            border-bottom: 2px solid var(--accent-color);
+            padding: 0 2px;
+            margin: 0 -2px;
+        }
+
+        /* Definition Card (The Masterpiece) */
+        #definition-card {
+            position: absolute; /* Changed to absolute for document flow positioning */
+            z-index: 1000;
+            width: 320px;
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: var(--shadow-lg);
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(10px) scale(0.95);
+            transition: opacity 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), 
+                        transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        #definition-card.visible {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0) scale(1);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 8px;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+            padding-bottom: 8px;
+        }
+
+        .card-word {
+            font-family: 'Merriweather', serif;
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #000;
+        }
+
+        .card-phonetic {
+            font-family: 'Inter', sans-serif;
+            color: #888;
+            font-size: 0.9rem;
+        }
+
+        .card-body {
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9rem;
+            color: #444;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .def-item { margin-bottom: 12px; }
+        .pos-tag {
+            display: inline-block;
+            background: #eee;
+            color: #666;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            margin-right: 6px;
+            text-transform: uppercase;
+        }
+
+        /* Loading State */
+        .skeleton {
+            height: 12px;
+            background: #eee;
+            border-radius: 4px;
+            margin-bottom: 8px;
+            animation: pulse 1.5s infinite;
+        }
+        .w-70 { width: 70%; }
+        .w-40 { width: 40%; }
+
+        /* Utilities */
+        .hidden { display: none !important; }
+        
+        /* Toolbar */
+        .toolbar {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            display: flex;
+            gap: 10px;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.5s ease 0.5s;
+        }
+        
+        .toolbar.visible { opacity: 1; transform: translateY(0); }
+
+        .tool-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: #fff;
+            border: 1px solid #eee;
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        
+        .tool-btn:hover {
+            transform: scale(1.1);
+            box-shadow: var(--shadow-lg);
+        }
+
+        /* Animations */
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes pulse { 0% { opacity: 0.6; } 50% { opacity: 0.3; } 100% { opacity: 0.6; } }
+
+        /* Selection Color */
+        ::selection { background: var(--highlight-bg); color: inherit; }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- Input Section -->
+        <div id="input-section">
+            <div>
+                <h1 class="logo">Zen Reader</h1>
+                <p class="subtitle ui-font">Paste your article. Generate a beautiful, interactive reading experience. Share the link.</p>
+            </div>
+            <input type="text" id="title-input" class="title-input" placeholder="Article Title (Optional)">
+            <textarea id="content-input" class="content-input" placeholder="Paste your English text here..."></textarea>
+            <button class="btn ui-font" onclick="generatePage()">✨ Create Magic Page</button>
+        </div>
+
+        <!-- Read Section -->
+        <div id="read-section">
+            <h1 id="article-title-display" class="article-title"></h1>
+            <div id="article-body" class="article-content"></div>
+        </div>
+    </div>
+
+    <!-- Definition Card -->
+    <div id="definition-card" class="ui-font">
+        <div class="card-header">
+            <span class="card-word" id="card-word">Word</span>
+            <span class="card-phonetic" id="card-phonetic">/wɜːd/</span>
+        </div>
+        <div class="card-body" id="card-body">
+            <!-- Content injected via JS -->
+        </div>
+    </div>
+
+    <!-- Floating Toolbar -->
+    <div class="toolbar ui-font" id="toolbar">
+        <div class="tool-btn" onclick="editMode()" title="Edit Text">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+        </div>
+        <div class="tool-btn" onclick="shareLink()" title="Copy Link to Share">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#333" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+        </div>
+    </div>
+
+    <script>
+        const inputSection = document.getElementById('input-section');
+        const readSection = document.getElementById('read-section');
+        const articleBody = document.getElementById('article-body');
+        const defCard = document.getElementById('definition-card');
+        const toolbar = document.getElementById('toolbar');
+        let activeWordElement = null;
+
+        // 1. Initialization & Hash Handling (The Share Logic)
+        window.onload = () => {
+            const hash = window.location.hash;
+            if (hash.length > 1) {
+                try {
+                    // Decode Base64 URL safe string
+                    const jsonStr = decodeURIComponent(escape(atob(hash.substring(1))));
+                    const data = JSON.parse(jsonStr);
+                    renderReader(data.title, data.content);
+                } catch (e) {
+                    console.error("Failed to load from URL", e);
+                }
+            }
+            
+            // Click outside to close card
+            document.addEventListener('click', (e) => {
+                if (!defCard.contains(e.target) && !e.target.classList.contains('word')) {
+                    hideCard();
+                }
+            });
+        };
+
+        // 2. Generate Logic
+        function generatePage() {
+            const title = document.getElementById('title-input').value.trim();
+            const content = document.getElementById('content-input').value.trim();
+
+            if (!content) return alert("Please enter some text.");
+
+            // Update URL for sharing
+            const data = JSON.stringify({ title, content });
+            // Encode to Base64 (handle unicode)
+            const b64 = btoa(unescape(encodeURIComponent(data)));
+            history.pushState(null, null, '#' + b64);
+
+            renderReader(title, content);
+        }
+
+        function renderReader(title, content) {
+            // Switch views
+            inputSection.classList.add('hidden');
+            readSection.style.display = 'block';
+            setTimeout(() => {
+                readSection.style.opacity = 1;
+                toolbar.classList.add('visible');
+            }, 50);
+
+            document.getElementById('article-title-display').textContent = title;
+
+            // Process Text: preserve paragraphs, wrap words
+            const paragraphs = content.split(/\n+/);
+            let html = '';
+            
+            paragraphs.forEach(p => {
+                if (p.trim().length > 0) {
+                    // Regex: split by non-word characters but keep punctuation
+                    const tokens = p.split(/([a-zA-Z0-9'’]+)/g);
+                    let pHtml = '<p>';
+                    tokens.forEach(token => {
+                        if (/[a-zA-Z0-9'’]+/.test(token)) {
+                            // It's a word
+                            pHtml += `<span class="word" onclick="lookupWord(this, '${token}')">${token}</span>`;
+                        } else {
+                            // It's punctuation/space
+                            pHtml += token;
+                        }
+                    });
+                    pHtml += '</p>';
+                    html += pHtml;
+                }
+            });
+            
+            articleBody.innerHTML = html;
+            window.scrollTo(0,0);
+        }
+
+        // 3. Dictionary Logic
+        async function lookupWord(element, word) {
+            // Clean Word (remove 's, ing etc mostly handled by API, but strip punctuation just in case)
+            const cleanWord = word.replace(/['’]s$/, '').replace(/[.,!?;:"()]/g, '');
+
+            // UI Feedback
+            if (activeWordElement) activeWordElement.classList.remove('active');
+            activeWordElement = element;
+            activeWordElement.classList.add('active');
+
+            // Position Card
+            showCardLoading(element, cleanWord);
+
+            // Fetch Data
+            try {
+                const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${cleanWord}`);
+                if (!res.ok) throw new Error('Not found');
+                const data = await res.json();
+                renderDefinition(data[0]);
+            } catch (err) {
+                renderError();
+            }
+        }
+
+        // 4. Positioning & UI Logic
+        function showCardLoading(targetEl, word) {
+            const rect = targetEl.getBoundingClientRect();
+            const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
+            
+            // Reset content
+            document.getElementById('card-word').textContent = word;
+            document.getElementById('card-phonetic').textContent = '...';
+            document.getElementById('card-body').innerHTML = `
+                <div class="skeleton w-70"></div>
+                <div class="skeleton w-40"></div>
+                <div class="skeleton w-70"></div>
+            `;
+
+            defCard.classList.add('visible');
+            
+            // Smart Positioning
+            const cardHeight = 250; // approx max
+            const cardWidth = 320;
+            let top = rect.bottom + scrollTop + 10;
+            let left = rect.left + (rect.width / 2) - (cardWidth / 2);
+
+            // Edge detection (Right)
+            if (left + cardWidth > window.innerWidth - 20) {
+                left = window.innerWidth - cardWidth - 20;
+            }
+            // Edge detection (Left)
+            if (left < 20) left = 20;
+
+            defCard.style.top = `${top}px`;
+            defCard.style.left = `${left}px`;
+        }
+
+        function renderDefinition(entry) {
+            const phonetic = entry.phonetic || (entry.phonetics.find(p => p.text)?.text) || '';
+            document.getElementById('card-phonetic').textContent = phonetic;
+
+            let bodyHtml = '';
+            // Limit to top 3 meanings to keep it clean
+            entry.meanings.slice(0, 3).forEach(meaning => {
+                const def = meaning.definitions[0].definition;
+                bodyHtml += `
+                    <div class="def-item">
+                        <span class="pos-tag">${meaning.partOfSpeech}</span>
+                        ${def}
+                    </div>
+                `;
+            });
+            document.getElementById('card-body').innerHTML = bodyHtml;
+        }
+
+        function renderError() {
+            document.getElementById('card-phonetic').textContent = '';
+            document.getElementById('card-body').innerHTML = `<div style="color:#999; font-style:italic;">Definition not found.</div>`;
+        }
+
+        function hideCard() {
+            defCard.classList.remove('visible');
+            if (activeWordElement) {
+                activeWordElement.classList.remove('active');
+                activeWordElement = null;
+            }
+        }
+
+        function editMode() {
+            // Clear hash so we return to clean slate
+            history.pushState("", document.title, window.location.pathname + window.location.search);
+            readSection.style.display = 'none';
+            inputSection.classList.remove('hidden');
+            toolbar.classList.remove('visible');
+        }
+
+        function shareLink() {
+            navigator.clipboard.writeText(window.location.href).then(() => {
+                const btn = document.querySelectorAll('.tool-btn')[1];
+                const original = btn.innerHTML;
+                btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4CAF50" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
+                setTimeout(() => {
+                    btn.innerHTML = original;
+                }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>
